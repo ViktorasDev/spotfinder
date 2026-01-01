@@ -127,6 +127,51 @@
   color: #aaa;
 }
 
+select.spotfind-option-input {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 28px;
+}
+
+/* Advanced section */
+.spotfind-advanced {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.spotfind-advanced-toggle {
+  width: 100%;
+  padding: 8px 20px;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.spotfind-advanced-toggle:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.spotfind-advanced-content {
+  display: none;
+  padding: 0 20px 12px;
+}
+
+.spotfind-advanced-content.expanded {
+  display: block;
+}
+
+.spotfind-advanced-content .spotfind-option-group {
+  flex: 1;
+}
+
 /* Navigation section */
 .spotfind-nav {
   display: flex;
@@ -259,5 +304,17 @@
 
   .spotfind-shortcuts kbd {
     background: rgba(255, 255, 255, 0.1);
+  }
+
+  .spotfind-advanced {
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .spotfind-advanced-toggle {
+    color: #999;
+  }
+
+  .spotfind-advanced-toggle:hover {
+    background: rgba(255, 255, 255, 0.05);
   }
 }

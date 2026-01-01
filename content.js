@@ -34,7 +34,7 @@
 
   // DOM elements
   let overlay, container, searchInput, excludeInput, selectorsInput, countDisplay;
-  let prevBtn, nextBtn, copyBtn;
+  let prevBtn, nextBtn, copyBtn, wildcardModeSelect;
 
   // Create UI
   function createUI() {
@@ -95,21 +95,65 @@
     excludeGroup.appendChild(excludeLabel);
     excludeGroup.appendChild(excludeInput);
 
+    const wildcardGroup = createHTMLElement('div');
+    wildcardGroup.className = 'spotfind-option-group';
+    const wildcardLabel = createHTMLElement('label');
+    wildcardLabel.className = 'spotfind-option-label';
+    wildcardLabel.textContent = '* matches';
+    wildcardModeSelect = createHTMLElement('select');
+    wildcardModeSelect.className = 'spotfind-option-input';
+    wildcardModeSelect.id = 'spotfind-wildcard-mode';
+    const modes = [
+      { value: 'word', label: 'Word (no spaces)' },
+      { value: 'line', label: 'Until end of line' },
+      { value: 'sentence', label: 'Until end of sentence' },
+      { value: 'any', label: 'Any characters' },
+    ];
+    modes.forEach(mode => {
+      const option = createHTMLElement('option');
+      option.value = mode.value;
+      option.textContent = mode.label;
+      wildcardModeSelect.appendChild(option);
+    });
+    wildcardGroup.appendChild(wildcardLabel);
+    wildcardGroup.appendChild(wildcardModeSelect);
+
+    optionsSection.appendChild(excludeGroup);
+    optionsSection.appendChild(wildcardGroup);
+
+    // Advanced section (collapsible)
+    const advancedSection = createHTMLElement('div');
+    advancedSection.className = 'spotfind-advanced';
+
+    const advancedToggle = createHTMLElement('button');
+    advancedToggle.className = 'spotfind-advanced-toggle';
+    advancedToggle.type = 'button';
+    advancedToggle.innerHTML = '▶ Advanced';
+
+    const advancedContent = createHTMLElement('div');
+    advancedContent.className = 'spotfind-advanced-content';
+
     const selectorsGroup = createHTMLElement('div');
     selectorsGroup.className = 'spotfind-option-group';
     const selectorsLabel = createHTMLElement('label');
     selectorsLabel.className = 'spotfind-option-label';
-    selectorsLabel.textContent = 'Skip areas (CSS)';
+    selectorsLabel.textContent = 'Skip areas (CSS selectors)';
     selectorsInput = createHTMLElement('input');
     selectorsInput.type = 'text';
     selectorsInput.className = 'spotfind-option-input';
     selectorsInput.id = 'spotfind-selectors';
-    selectorsInput.placeholder = 'header, .sidebar, nav';
+    selectorsInput.placeholder = 'header, .sidebar, nav, footer';
     selectorsGroup.appendChild(selectorsLabel);
     selectorsGroup.appendChild(selectorsInput);
 
-    optionsSection.appendChild(excludeGroup);
-    optionsSection.appendChild(selectorsGroup);
+    advancedContent.appendChild(selectorsGroup);
+    advancedSection.appendChild(advancedToggle);
+    advancedSection.appendChild(advancedContent);
+
+    advancedToggle.addEventListener('click', () => {
+      const isExpanded = advancedContent.classList.toggle('expanded');
+      advancedToggle.innerHTML = isExpanded ? '▼ Advanced' : '▶ Advanced';
+    });
 
     // Nav section
     const navSection = createHTMLElement('div');
@@ -154,6 +198,7 @@
 
     container.appendChild(searchSection);
     container.appendChild(optionsSection);
+    container.appendChild(advancedSection);
     container.appendChild(navSection);
 
     // Prevent clicks inside container from closing
@@ -166,6 +211,7 @@
     searchInput.addEventListener('input', debounceSearch);
     excludeInput.addEventListener('input', debounceSearch);
     selectorsInput.addEventListener('input', debounceSearch);
+    wildcardModeSelect.addEventListener('change', debounceSearch);
 
     prevBtn.addEventListener('click', goToPrev);
     nextBtn.addEventListener('click', goToNext);
@@ -210,6 +256,7 @@
       .spotfind-option-label { font-size: 11px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
       .spotfind-option-input { border: 1px solid rgba(0,0,0,0.1); border-radius: 6px; padding: 8px 10px; font-size: 13px; color: #333; background: rgba(0,0,0,0.03); outline: none; }
       .spotfind-option-input:focus { border-color: rgba(0,122,255,0.5); background: white; }
+      select.spotfind-option-input { cursor: pointer; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L2 4h8z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px; }
       .spotfind-nav { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; }
       .spotfind-nav-buttons { display: flex; gap: 6px; }
       .spotfind-nav-btn { background: rgba(0,0,0,0.05); border: none; border-radius: 6px; padding: 6px 12px; font-size: 12px; color: #555; cursor: pointer; }
@@ -217,6 +264,11 @@
       .spotfind-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
       .spotfind-shortcuts { font-size: 11px; color: #999; }
       .spotfind-shortcuts kbd { background: rgba(0,0,0,0.06); border-radius: 3px; padding: 2px 5px; font-family: inherit; font-size: 10px; }
+      .spotfind-advanced { border-bottom: 1px solid rgba(0,0,0,0.08); }
+      .spotfind-advanced-toggle { width: 100%; padding: 8px 20px; background: none; border: none; text-align: left; font-size: 11px; font-weight: 500; color: #666; cursor: pointer; }
+      .spotfind-advanced-toggle:hover { background: rgba(0,0,0,0.03); }
+      .spotfind-advanced-content { display: none; padding: 0 20px 12px; }
+      .spotfind-advanced-content.expanded { display: block; }
       .spotfind-highlight { background: rgba(255, 230, 0, 0.5); border-radius: 2px; }
       .spotfind-highlight-current { background: rgba(255, 150, 0, 0.7); }
       @media (prefers-color-scheme: dark) {
@@ -236,6 +288,9 @@
         .spotfind-nav-btn:hover { background: rgba(255,255,255,0.15); }
         .spotfind-shortcuts { color: #777; }
         .spotfind-shortcuts kbd { background: rgba(255,255,255,0.1); }
+        .spotfind-advanced { border-bottom-color: rgba(255,255,255,0.1); }
+        .spotfind-advanced-toggle { color: #999; }
+        .spotfind-advanced-toggle:hover { background: rgba(255,255,255,0.05); }
       }
     `;
     getRoot().appendChild(style);
@@ -247,12 +302,30 @@
     searchTimeout = setTimeout(performSearch, 150);
   }
 
-  // Convert glob pattern with * to regex
-  function globToRegex(pattern) {
+  // Convert glob pattern with * to regex based on wildcard mode
+  function globToRegex(pattern, mode) {
     // Escape regex special chars except *
     const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-    // Convert * to .*
-    const regexStr = escaped.replace(/\*/g, '.*');
+
+    // Different patterns based on mode
+    let wildcardPattern;
+    switch (mode) {
+      case 'line':
+        wildcardPattern = '[^\\n]*';  // Match until newline
+        break;
+      case 'sentence':
+        wildcardPattern = '[^.!?]*';  // Match until sentence end
+        break;
+      case 'any':
+        wildcardPattern = '.*?';  // Match any (non-greedy)
+        break;
+      case 'word':
+      default:
+        wildcardPattern = '\\S*';  // Match non-whitespace
+        break;
+    }
+
+    const regexStr = escaped.replace(/\*/g, wildcardPattern);
     return new RegExp(regexStr, 'gi');
   }
 
@@ -275,8 +348,9 @@
 
     const excludePatterns = parseExcludePatterns(excludeInput.value);
     const skipSelectors = selectorsInput.value.trim();
+    const wildcardMode = wildcardModeSelect ? wildcardModeSelect.value : 'word';
     const useGlob = isGlobPattern(query);
-    const globRegex = useGlob ? globToRegex(query) : null;
+    const globRegex = useGlob ? globToRegex(query, wildcardMode) : null;
 
     // Get all text nodes
     const walker = document.createTreeWalker(
@@ -489,7 +563,7 @@
     // Normalize text nodes
     try {
       getRoot().normalize();
-    } catch (e) {}
+    } catch (e) { }
   }
 
   // Update current highlight
@@ -575,14 +649,16 @@
     try {
       localStorage.setItem('spotfinder-exclude', excludeInput.value);
       localStorage.setItem('spotfinder-selectors', selectorsInput.value);
-    } catch (e) {}
+      localStorage.setItem('spotfinder-wildcard-mode', wildcardModeSelect.value);
+    } catch (e) { }
   }
 
   function loadPreferences() {
     try {
       excludeInput.value = localStorage.getItem('spotfinder-exclude') || '';
       selectorsInput.value = localStorage.getItem('spotfinder-selectors') || '';
-    } catch (e) {}
+      wildcardModeSelect.value = localStorage.getItem('spotfinder-wildcard-mode') || 'word';
+    } catch (e) { }
   }
 
   // Open/close
@@ -597,11 +673,11 @@
     overlay.classList.add('visible');
     container.classList.add('visible');
 
-    // Focus after transition starts to ensure it works
-    requestAnimationFrame(() => {
+    // Focus with delay to ensure it works after transitions and any browser interference
+    setTimeout(() => {
       searchInput.focus();
       searchInput.select();
-    });
+    }, 50);
   }
 
   function close() {
