@@ -11,6 +11,7 @@ export class UIManager {
     this.callbacks = callbacks;
     this.elements = {};
     this.isOpen = false;
+    this.currentPosition = 'top';
   }
 
   /**
@@ -204,7 +205,7 @@ export class UIManager {
     style.textContent = `
       .spotfind-overlay {
         position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0, 0, 0, 0.3); z-index: 2147483646;
+        background: transparent; z-index: 2147483646;
         opacity: 0; visibility: hidden; transition: opacity 0.15s ease, visibility 0.15s ease;
       }
       .spotfind-overlay.visible { opacity: 1; visibility: visible; }
@@ -214,10 +215,11 @@ export class UIManager {
         backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
         border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         z-index: 2147483647; opacity: 0; visibility: hidden;
-        transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
+        transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease, top 0.2s ease, bottom 0.2s ease;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
       .spotfind-container.visible { opacity: 1; visibility: visible; transform: translateX(-50%) scale(1); }
+      .spotfind-container.spotfind-position-bottom { top: auto; bottom: 15%; }
       .spotfind-search-section { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.08); }
       .spotfind-icon { width: 20px; height: 20px; margin-right: 12px; color: #666; flex-shrink: 0; }
       .spotfind-input { flex: 1; border: none; background: transparent; font-size: 16px; color: #1a1a1a; outline: none; }
@@ -238,7 +240,7 @@ export class UIManager {
       .spotfind-highlight { background: rgba(255, 230, 0, 0.5); border-radius: 2px; }
       .spotfind-highlight-current { background: rgba(255, 150, 0, 0.7); }
       @media (prefers-color-scheme: dark) {
-        .spotfind-overlay { background: rgba(0, 0, 0, 0.5); }
+        .spotfind-overlay { background: transparent; }
         .spotfind-container { background: rgba(40, 40, 40, 0.95); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1); }
         .spotfind-search-section { border-bottom-color: rgba(255,255,255,0.1); }
         .spotfind-icon { color: #aaa; }
@@ -269,6 +271,10 @@ export class UIManager {
     if (!this.elements.container) {
       this.createUI();
     }
+
+    // Reset to top position
+    this.currentPosition = 'top';
+    this.elements.container.classList.remove('spotfind-position-bottom');
 
     this.elements.overlay.classList.add('visible');
     this.elements.container.classList.add('visible');
@@ -345,6 +351,39 @@ export class UIManager {
    */
   getIsOpen() {
     return this.isOpen;
+  }
+
+  /**
+   * Get the popup's bounding rectangle
+   */
+  getPopupRect() {
+    if (!this.elements.container) return null;
+    return this.elements.container.getBoundingClientRect();
+  }
+
+  /**
+   * Move popup to top position
+   */
+  moveToTop() {
+    if (this.currentPosition === 'top') return;
+    this.currentPosition = 'top';
+    this.elements.container.classList.remove('spotfind-position-bottom');
+  }
+
+  /**
+   * Move popup to bottom position
+   */
+  moveToBottom() {
+    if (this.currentPosition === 'bottom') return;
+    this.currentPosition = 'bottom';
+    this.elements.container.classList.add('spotfind-position-bottom');
+  }
+
+  /**
+   * Get current popup position
+   */
+  getPosition() {
+    return this.currentPosition;
   }
 }
 

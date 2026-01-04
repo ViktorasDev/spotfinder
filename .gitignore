@@ -1,4 +1,6 @@
 node_modules/
 content.js.map
 *.log
+*.zip
+.DS_Store
 

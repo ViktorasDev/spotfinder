@@ -120,5 +120,39 @@ export class Highlighter {
             });
         }
     }
+
+    /**
+     * Calculate optimal popup position to avoid hiding the match
+     * @param {Element} element - The match element
+     * @param {DOMRect} popupRect - The popup's bounding rectangle
+     * @returns {'top' | 'bottom' | null} - Recommended popup position, or null if no change needed
+     */
+    getOptimalPopupPosition(element, popupRect) {
+        if (!element || !popupRect) return null;
+
+        const viewportHeight = window.innerHeight;
+
+        // After scrollIntoView({ block: 'center' }), element will be centered in viewport
+        const predictedCenter = viewportHeight / 2;
+
+        // Popup at top: starts at 15% from top
+        const topPopupBottom = viewportHeight * 0.15 + popupRect.height;
+
+        // Popup at bottom: ends at 15% from bottom
+        const bottomPopupTop = viewportHeight * 0.85 - popupRect.height;
+
+        // If centered element would overlap with top-positioned popup -> move to bottom
+        if (predictedCenter < topPopupBottom) {
+            return 'bottom';
+        }
+
+        // If centered element would overlap with bottom-positioned popup -> move to top
+        if (predictedCenter > bottomPopupTop) {
+            return 'top';
+        }
+
+        // No overlap expected
+        return null;
+    }
 }
 

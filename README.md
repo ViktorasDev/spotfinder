@@ -1,6 +1,6 @@
 # SpotFinder
 
-Spotlight-style Find Extension with exclude patterns and page area filtering.
+A Spotlight-style find-on-page browser extension with wildcard support, exclude patterns, and page area filtering.
 
 ## Features
 
@@ -66,11 +66,16 @@ finder/
 
 ## Installation
 
+### Manual Installation
 1. Build the extension: `npm run build`
 2. Open Chrome/Edge and navigate to `chrome://extensions/`
 3. Enable "Developer mode"
 4. Click "Load unpacked"
 5. Select the `finder` directory
+
+## Privacy
+
+SpotFinder respects your privacy. No data collection, no analytics, no tracking. See our [Privacy Policy](PRIVACY.md) for details.
 
 ## License
 

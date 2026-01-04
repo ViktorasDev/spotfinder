@@ -161,6 +161,9 @@ import { Preferences } from './storage/Preferences.js';
     // Create UI elements
     uiManager.createUI();
 
+    // Wire UIManager to Navigator for dynamic popup positioning
+    navigator.setUIManager(uiManager);
+
     searchEngine = new SearchEngine(
         uiManager.elements.container,
         uiManager.elements.overlay
