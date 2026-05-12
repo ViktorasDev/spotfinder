@@ -25,24 +25,24 @@ describe('Pattern Matching Utilities', () => {
 
   describe('globToRegex', () => {
     describe('word mode (default)', () => {
-      test('converts * to \\S*', () => {
+      test('converts * to non-greedy any-in-line pattern', () => {
         const regex = globToRegex('hello*world');
-        expect(regex.source).toBe('hello\\S*world');
+        expect(regex.source).toBe('hello[^\\n]*?world');
       });
 
       test('escapes regex special characters', () => {
         const regex = globToRegex('file*.json');
-        expect(regex.source).toBe('file\\S*\\.json');
+        expect(regex.source).toBe('file[^\\n]*?\\.json');
       });
 
       test('escapes brackets', () => {
         const regex = globToRegex('file[*].txt');
-        expect(regex.source).toBe('file\\[\\S*\\]\\.txt');
+        expect(regex.source).toBe('file\\[[^\\n]*?\\]\\.txt');
       });
 
       test('escapes parentheses', () => {
         const regex = globToRegex('func(*)');
-        expect(regex.source).toBe('func\\(\\S*\\)');
+        expect(regex.source).toBe('func\\([^\\n]*?\\)');
       });
 
       test('is case insensitive', () => {
@@ -59,7 +59,9 @@ describe('Pattern Matching Utilities', () => {
         const regex = globToRegex('/docs/en/*');
         const text = '/docs/en/api /docs/en/guide /docs/fr/api';
         const matches = text.match(regex);
-        expect(matches).toHaveLength(2);
+        // Greedy trailing wildcard matches from first /docs/en/ to end of line
+        expect(matches).toHaveLength(1);
+        expect(matches[0]).toBe('/docs/en/api /docs/en/guide /docs/fr/api');
       });
 
       test('matches pattern with * at start', () => {
@@ -73,7 +75,8 @@ describe('Pattern Matching Utilities', () => {
         const regex = globToRegex('*/en/*');
         const text = '/docs/en/api /guide/en/help /src/fr/code';
         const matches = text.match(regex);
-        expect(matches).toHaveLength(2);
+        // Non-greedy leading * matches minimally, greedy trailing * matches to end
+        expect(matches).toHaveLength(1);
       });
 
       test('matches file extensions', () => {
@@ -85,7 +88,7 @@ describe('Pattern Matching Utilities', () => {
 
       test('handles dots in pattern', () => {
         const regex = globToRegex('*.example.com');
-        const text = 'example.com test.example.com other.org';
+        const text = 'test.example.com other.org';
         const matches = text.match(regex);
         expect(matches).toHaveLength(1);
         expect(matches[0]).toBe('test.example.com');

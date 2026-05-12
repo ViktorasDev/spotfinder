@@ -44,6 +44,7 @@ export class Highlighter {
                 const mark = createHTMLElement('mark', this.docType);
                 mark.className = 'spotfind-highlight';
                 mark.dataset.spotfindIndex = match.idx;
+                if (match.groupId) mark.dataset.spotfindGroup = match.groupId;
                 mark.textContent = text.substring(match.index, match.index + match.length);
                 fragments.unshift(mark);
 
@@ -95,7 +96,7 @@ export class Highlighter {
     }
 
     /**
-     * Update current highlight
+     * Update current highlight (highlights all segments of a grouped match)
      */
     updateCurrentHighlight(matches, currentIndex) {
         // Remove previous current highlight
@@ -103,9 +104,16 @@ export class Highlighter {
             el.classList.remove('spotfind-highlight-current');
         });
 
-        // Add current highlight
-        if (currentIndex >= 0 && matches[currentIndex]?.element) {
-            matches[currentIndex].element.classList.add('spotfind-highlight-current');
+        if (currentIndex < 0 || !matches[currentIndex]) return;
+
+        const current = matches[currentIndex];
+        if (current.groupId) {
+            // Highlight all marks that belong to this group
+            document.querySelectorAll(`mark.spotfind-highlight[data-spotfind-group="${current.groupId}"]`).forEach((el) => {
+                el.classList.add('spotfind-highlight-current');
+            });
+        } else if (current.element) {
+            current.element.classList.add('spotfind-highlight-current');
         }
     }
 

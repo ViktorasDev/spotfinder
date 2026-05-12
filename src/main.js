@@ -13,14 +13,66 @@ import { Preferences } from './storage/Preferences.js';
 (function () {
     'use strict';
 
-    // Prevent multiple injections
+    // Prevent multiple injections (per-frame)
     if (window.__spotfinderLoaded) return;
     window.__spotfinderLoaded = true;
 
-    // Detect document type
+    const isTopFrame = window.top === window.self;
+
+    // Intercept Ctrl/Cmd+F in capture phase on window — fires before any page
+    // script listener regardless of where in the DOM it was registered.
+    // This runs in every frame (top + iframes); subframes relay to the top frame.
+    window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'f' || e.key === 'F')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (isTopFrame) {
+                open();
+            } else {
+                try { window.top.postMessage({ __spotfinder: true, action: 'open' }, '*'); } catch (_) {}
+            }
+            return;
+        }
+
+        if (!isTopFrame) return;
+        if (!uiManager || !uiManager.getIsOpen()) return;
+
+        // Escape to close
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            close();
+            return;
+        }
+
+        // Enter for next, Shift+Enter for prev
+        if (e.key === 'Enter' && document.activeElement === uiManager.elements.searchInput) {
+            e.preventDefault();
+            const query = uiManager.getQuery();
+            if (query) {
+                preferences.addToHistory(query);
+            }
+            if (e.shiftKey) {
+                goToPrev();
+            } else {
+                goToNext();
+            }
+        }
+    }, true);
+
+    // Subframes only need the keydown relay — stop here.
+    if (!isTopFrame) return;
+
+    // ── Top frame only ────────────────────────────────────────────────────────
+
+    // Open SpotFinder when an iframe relays the shortcut via postMessage.
+    window.addEventListener('message', (e) => {
+        const d = e.data;
+        if (d && d.__spotfinder === true && d.action === 'open') open();
+    });
+
     const docType = detectDocumentType();
 
-    // Initialize components
     const preferences = new Preferences();
     const highlighter = new Highlighter(docType);
     const navigator = new Navigator(highlighter);
@@ -28,15 +80,14 @@ import { Preferences } from './storage/Preferences.js';
     let searchEngine;
     let uiManager;
     let matches = [];
+    let allSegments = [];
 
-    /**
-     * Perform search
-     */
     function performSearch() {
         if (!uiManager || !searchEngine) return;
 
         highlighter.clearHighlights();
         matches = [];
+        allSegments = [];
         navigator.reset();
 
         const query = uiManager.getQuery();
@@ -48,130 +99,112 @@ import { Preferences } from './storage/Preferences.js';
         const excludePatterns = uiManager.getExcludePatterns();
         const skipSelectors = uiManager.getSkipSelectors();
 
-        // Perform search
-        matches = searchEngine.search(query, excludePatterns, skipSelectors);
+        allSegments = searchEngine.search(query, excludePatterns, skipSelectors);
 
-        // Highlight all matches
-        if (matches.length > 0) {
-            highlighter.highlightMatches(matches);
+        const seenGroups = new Set();
+        for (const seg of allSegments) {
+            if (seg.groupId) {
+                if (!seenGroups.has(seg.groupId)) {
+                    seenGroups.add(seg.groupId);
+                    matches.push(seg);
+                }
+            } else {
+                matches.push(seg);
+            }
+        }
+
+        if (allSegments.length > 0) {
+            highlighter.highlightMatches(allSegments);
             navigator.goToFirst(matches);
         }
 
-        // Update UI
         uiManager.updateCount(matches, navigator.getCurrentIndex());
-
-        // Save preferences
         preferences.save(excludePatterns, skipSelectors);
     }
 
-    /**
-     * Navigate to next match
-     */
     function goToNext() {
         const newIndex = navigator.goToNext(matches);
         uiManager.updateCount(matches, newIndex);
     }
 
-    /**
-     * Navigate to previous match
-     */
     function goToPrev() {
         const newIndex = navigator.goToPrev(matches);
         uiManager.updateCount(matches, newIndex);
     }
 
-    /**
-     * Copy all matches to clipboard
-     */
     function copyAllMatches() {
         if (matches.length === 0) return;
-
-        // Get unique match texts and join with newlines
         const texts = [...new Set(matches.map(m => m.text))];
-        const content = texts.join('\n');
-
-        window.navigator.clipboard.writeText(content).then(() => {
+        window.navigator.clipboard.writeText(texts.join('\n')).then(() => {
             uiManager.showCopyFeedback(true);
         }).catch(() => {
             uiManager.showCopyFeedback(false);
         });
     }
 
-    /**
-     * Open SpotFinder
-     */
     function open() {
         if (!uiManager) return;
+        ensureUI();
         uiManager.open();
     }
 
-    /**
-     * Close SpotFinder
-     */
     function close() {
         if (!uiManager) return;
-
         uiManager.close();
         highlighter.clearHighlights();
         matches = [];
+        allSegments = [];
         navigator.reset();
     }
 
-    /**
-     * Keyboard handling
-     */
-    document.addEventListener('keydown', (e) => {
-        // Cmd+F or Ctrl+F to open
-        if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
-            e.preventDefault();
-            e.stopPropagation();
-            open();
-            return;
-        }
+    // Close when switching browser tabs
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && uiManager && uiManager.getIsOpen()) close();
+    });
 
-        if (!uiManager || !uiManager.getIsOpen()) return;
+    // Close when window loses focus (e.g. Alt+Tab)
+    window.addEventListener('blur', () => {
+        if (uiManager && uiManager.getIsOpen()) close();
+    });
 
-        // Escape to close
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            close();
-            return;
-        }
-
-        // Enter for next, Shift+Enter for prev
-        if (e.key === 'Enter' && document.activeElement === uiManager.elements.searchInput) {
-            e.preventDefault();
-            if (e.shiftKey) {
-                goToPrev();
-            } else {
-                goToNext();
-            }
-        }
-    }, true);
-
-    // Initialize UI (hidden)
     uiManager = new UIManager(docType, {
         onSearch: performSearch,
         onNext: goToNext,
         onPrev: goToPrev,
         onCopy: copyAllMatches,
-        onClose: close
+        onClose: close,
+        onShowHistory: (scope) => {
+            const s = scope || uiManager.historyScope || 'page';
+            preferences.ready().then(() => {
+                const history = preferences.getHistory(s);
+                uiManager.showHistory(history);
+            });
+        },
+        onRemoveHistory: (query, scope) => {
+            const s = scope || uiManager.historyScope || 'page';
+            preferences.removeFromHistory(query, s);
+            uiManager.showHistory(preferences.getHistory(s));
+        },
+        onClearHistory: (scope) => {
+            const s = scope || uiManager.historyScope || 'page';
+            preferences.clearHistory(s);
+            uiManager.showHistory(preferences.getHistory(s));
+        }
     });
 
-    // Create UI elements
-    uiManager.createUI();
+    function ensureUI() {
+        if (!uiManager.elements.container) {
+            uiManager.createUI();
+            navigator.setUIManager(uiManager);
 
-    // Wire UIManager to Navigator for dynamic popup positioning
-    navigator.setUIManager(uiManager);
+            searchEngine = new SearchEngine(
+                uiManager.elements.container,
+                uiManager.elements.overlay
+            );
 
-    searchEngine = new SearchEngine(
-        uiManager.elements.container,
-        uiManager.elements.overlay
-    );
-
-    // Load saved preferences
-    const prefs = preferences.load();
-    uiManager.elements.excludeInput.value = prefs.exclude;
-    uiManager.elements.selectorsInput.value = prefs.selectors;
+            const prefs = preferences.load();
+            uiManager.elements.excludeInput.value = prefs.exclude;
+            uiManager.elements.selectorsInput.value = prefs.selectors;
+        }
+    }
 })();
-

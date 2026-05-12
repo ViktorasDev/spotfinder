@@ -25,11 +25,15 @@ export function globToRegex(pattern, mode = 'word') {
       break;
     case 'word':
     default:
-      wildcardPattern = '\\S*';  // Match non-whitespace
+      wildcardPattern = '[^\\n]*?';  // Match any characters (non-greedy) within same line
       break;
   }
 
-  const regexStr = escaped.replace(/\*/g, wildcardPattern);
+  let regexStr = escaped.replace(/\*/g, wildcardPattern);
+  // For word mode: trailing non-greedy wildcard matches nothing — make it greedy
+  if (mode === 'word') {
+    regexStr = regexStr.replace(/\[\^\\n\]\*\?$/, '[^\\n]*');
+  }
   return new RegExp(regexStr, 'gi');
 }
 

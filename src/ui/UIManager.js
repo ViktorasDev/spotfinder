@@ -12,6 +12,10 @@ export class UIManager {
     this.elements = {};
     this.isOpen = false;
     this.currentPosition = 'top';
+    this.historyVisible = false;
+    this.historyIndex = -1;
+    this.historyItems = [];
+    this.historyScope = 'page'; // 'page' or 'all'
   }
 
   /**
@@ -81,9 +85,47 @@ export class UIManager {
     this.elements.countDisplay = createHTMLElement('span', this.docType);
     this.elements.countDisplay.className = 'spotfind-count';
 
-    section.appendChild(icon);
-    section.appendChild(this.elements.searchInput);
-    section.appendChild(this.elements.countDisplay);
+    // Search history dropdown
+    this.elements.historyContainer = createHTMLElement('div', this.docType);
+    this.elements.historyContainer.className = 'spotfind-history';
+
+    // Tabs
+    const tabs = createHTMLElement('div', this.docType);
+    tabs.className = 'spotfind-history-tabs';
+
+    this.elements.tabPage = createHTMLElement('button', this.docType);
+    this.elements.tabPage.className = 'spotfind-history-tab active';
+    this.elements.tabPage.textContent = 'This site';
+    this.elements.tabPage.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.setHistoryScope('page');
+    });
+
+    this.elements.tabAll = createHTMLElement('button', this.docType);
+    this.elements.tabAll.className = 'spotfind-history-tab';
+    this.elements.tabAll.textContent = 'All pages';
+    this.elements.tabAll.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.setHistoryScope('all');
+    });
+
+    tabs.appendChild(this.elements.tabPage);
+    tabs.appendChild(this.elements.tabAll);
+
+    this.elements.historyList = createHTMLElement('div', this.docType);
+    this.elements.historyList.className = 'spotfind-history-items';
+
+    this.elements.historyContainer.appendChild(tabs);
+    this.elements.historyContainer.appendChild(this.elements.historyList);
+
+    const wrapper = createHTMLElement('div', this.docType);
+    wrapper.className = 'spotfind-search-wrapper';
+    wrapper.appendChild(icon);
+    wrapper.appendChild(this.elements.searchInput);
+    wrapper.appendChild(this.elements.countDisplay);
+
+    section.appendChild(wrapper);
+    section.appendChild(this.elements.historyContainer);
 
     return section;
   }
@@ -187,10 +229,53 @@ export class UIManager {
    */
   setupEventListeners() {
     const debouncedSearch = debounce(() => this.callbacks.onSearch(), 150);
-    
+
     this.elements.searchInput.addEventListener('input', debouncedSearch);
     this.elements.excludeInput.addEventListener('input', debouncedSearch);
     this.elements.selectorsInput.addEventListener('input', debouncedSearch);
+
+    // Arrow up/down to navigate history
+    this.elements.searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // If history not visible, show it on ArrowUp
+        if (!this.historyVisible && e.key === 'ArrowUp') {
+          if (this.callbacks.onShowHistory) {
+            this.callbacks.onShowHistory();
+          }
+          if (!this.historyVisible) return;
+        }
+        if (!this.historyVisible || this.historyItems.length === 0) return;
+
+        e.preventDefault();
+        if (e.key === 'ArrowUp') {
+          this.historyIndex = this.historyIndex <= 0
+            ? this.historyItems.length - 1
+            : this.historyIndex - 1;
+        } else {
+          this.historyIndex = this.historyIndex >= this.historyItems.length - 1
+            ? 0
+            : this.historyIndex + 1;
+        }
+        this.updateHistoryHighlight();
+        this.elements.searchInput.value = this.historyItems[this.historyIndex];
+      }
+    });
+
+    // Show history on focus
+    this.elements.searchInput.addEventListener('focus', () => {
+      if (this.callbacks.onShowHistory) {
+        this.callbacks.onShowHistory();
+      }
+    });
+
+    // Hide history on blur, unless focus moved to another element inside the container
+    this.elements.searchInput.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (!this.elements.container.contains(document.activeElement)) {
+          this.hideHistory();
+        }
+      }, 150);
+    });
 
     this.elements.prevBtn.addEventListener('click', () => this.callbacks.onPrev());
     this.elements.nextBtn.addEventListener('click', () => this.callbacks.onNext());
@@ -210,21 +295,25 @@ export class UIManager {
       }
       .spotfind-overlay.visible { opacity: 1; visibility: visible; }
       .spotfind-container {
-        position: fixed; top: 15%; left: 50%; transform: translateX(-50%) scale(0.95);
+        position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.95);
         width: 600px; max-width: 90vw; background: rgba(255, 255, 255, 0.95);
         backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
         border-radius: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         z-index: 2147483647; opacity: 0; visibility: hidden;
-        transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease, top 0.2s ease, bottom 0.2s ease;
+        transition: opacity 0.15s ease, visibility 0.15s ease, transform 0.15s ease;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
-      .spotfind-container.visible { opacity: 1; visibility: visible; transform: translateX(-50%) scale(1); }
-      .spotfind-container.spotfind-position-bottom { top: auto; bottom: 15%; }
-      .spotfind-search-section { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.08); }
+      .spotfind-container.visible { opacity: 1; visibility: visible; transform: translate(-50%, -50%) scale(1); }
+      .spotfind-search-section { display: flex; flex-direction: column; padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.08); }
+      .spotfind-search-wrapper { display: flex; align-items: center; width: 100%; }
       .spotfind-icon { width: 20px; height: 20px; margin-right: 12px; color: #666; flex-shrink: 0; }
       .spotfind-input { flex: 1; border: none; background: transparent; font-size: 16px; color: #1a1a1a; outline: none; }
       .spotfind-input::placeholder { color: #999; font-size: 14px; }
       .spotfind-count { font-size: 13px; color: #666; margin-left: 12px; white-space: nowrap; }
+      .spotfind-history { display: none; flex-direction: column; padding: 4px 0; border-top: 1px solid rgba(0,0,0,0.06); margin-top: 8px; max-height: 200px; overflow-y: auto; }
+      .spotfind-history.visible { display: flex; }
+      .spotfind-history-item { padding: 6px 12px; font-size: 13px; color: #555; cursor: pointer; border-radius: 4px; margin: 0 8px; }
+      .spotfind-history-item:hover, .spotfind-history-item.active { background: rgba(0,0,0,0.06); color: #1a1a1a; }
       .spotfind-options { padding: 12px 20px; border-bottom: 1px solid rgba(0,0,0,0.08); display: flex; gap: 16px; }
       .spotfind-option-group { flex: 1; display: flex; flex-direction: column; gap: 4px; }
       .spotfind-option-label { font-size: 11px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
@@ -265,25 +354,22 @@ export class UIManager {
    * Open the UI
    */
   open() {
-    if (this.isOpen) return;
-    this.isOpen = true;
-
-    if (!this.elements.container) {
-      this.createUI();
+    // If already open, just re-focus the input
+    if (this.isOpen) {
+      this.elements.searchInput.focus();
+      this.elements.searchInput.select();
+      return;
     }
-
-    // Reset to top position
-    this.currentPosition = 'top';
-    this.elements.container.classList.remove('spotfind-position-bottom');
+    this.isOpen = true;
 
     this.elements.overlay.classList.add('visible');
     this.elements.container.classList.add('visible');
 
-    // Focus after transition starts to ensure it works
-    requestAnimationFrame(() => {
+    // Focus after the open animation completes
+    setTimeout(() => {
       this.elements.searchInput.focus();
       this.elements.searchInput.select();
-    });
+    }, 160);
   }
 
   /**
@@ -295,6 +381,11 @@ export class UIManager {
 
     this.elements.overlay.classList.remove('visible');
     this.elements.container.classList.remove('visible');
+    this.hideHistory();
+
+    // Reset input value
+    this.elements.searchInput.value = '';
+    this.elements.countDisplay.textContent = '';
   }
 
   /**
@@ -343,7 +434,111 @@ export class UIManager {
     this.elements.copyBtn.textContent = success ? '✓ Copied!' : '✗ Failed';
     setTimeout(() => {
       this.elements.copyBtn.textContent = originalText;
-    }, 1500);
+    }, 2000);
+  }
+
+  /**
+   * Show search history dropdown
+   */
+  showHistory(history) {
+    if (!this.elements.historyList) return;
+    this.elements.historyList.innerHTML = '';
+    this.historyIndex = -1;
+    this.historyItems = [];
+
+    if (!history || history.length === 0) {
+      // Still show the container (with tabs) but with an empty message
+      const empty = createHTMLElement('div', this.docType);
+      empty.className = 'spotfind-history-empty';
+      empty.textContent = 'No recent searches';
+      this.elements.historyList.appendChild(empty);
+      this.elements.historyContainer.classList.add('visible');
+      this.historyVisible = true;
+      return;
+    }
+
+    this.historyItems = history.slice();
+
+    history.forEach(query => {
+      const item = createHTMLElement('div', this.docType);
+      item.className = 'spotfind-history-item';
+
+      const text = createHTMLElement('span', this.docType);
+      text.className = 'spotfind-history-text';
+      text.textContent = query;
+
+      const removeBtn = createHTMLElement('span', this.docType);
+      removeBtn.className = 'spotfind-history-remove';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.callbacks.onRemoveHistory) {
+          this.callbacks.onRemoveHistory(query, this.historyScope);
+        }
+      });
+
+      item.appendChild(text);
+      item.appendChild(removeBtn);
+      item.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        this.elements.searchInput.value = query;
+        this.hideHistory();
+        this.callbacks.onSearch();
+      });
+      this.elements.historyList.appendChild(item);
+    });
+
+    // Clear all button
+    const clearBtn = createHTMLElement('div', this.docType);
+    clearBtn.className = 'spotfind-history-clear';
+    clearBtn.textContent = 'Clear history';
+    clearBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      if (this.callbacks.onClearHistory) {
+        this.callbacks.onClearHistory(this.historyScope);
+      }
+    });
+    this.elements.historyList.appendChild(clearBtn);
+
+    this.elements.historyContainer.classList.add('visible');
+    this.historyVisible = true;
+  }
+
+  /**
+   * Switch history scope tab
+   */
+  setHistoryScope(scope) {
+    this.historyScope = scope;
+    this.elements.tabPage.classList.toggle('active', scope === 'page');
+    this.elements.tabAll.classList.toggle('active', scope === 'all');
+    if (this.callbacks.onShowHistory) {
+      this.callbacks.onShowHistory(scope);
+    }
+  }
+
+  /**
+   * Update visual highlight on history items
+   */
+  updateHistoryHighlight() {
+    const items = this.elements.historyList.querySelectorAll('.spotfind-history-item');
+    items.forEach((el, i) => {
+      if (i === this.historyIndex) {
+        el.classList.add('active');
+      } else {
+        el.classList.remove('active');
+      }
+    });
+  }
+
+  /**
+   * Hide search history dropdown
+   */
+  hideHistory() {
+    if (!this.elements.historyContainer) return;
+    this.elements.historyContainer.classList.remove('visible');
+    this.historyVisible = false;
+    this.historyIndex = -1;
   }
 
   /**
